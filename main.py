@@ -268,16 +268,28 @@ def cli() -> None:
     parser = argparse.ArgumentParser(
         description="Simulación de fuente con TXT propios o de Gutenberg.",
     )
-    parser.add_argument(
-        "--input", type=Path, default=defaults.input_file,
-        help="TXT UTF-8 local, propio o descargado de Gutenberg",
-    )
-    parser.add_argument(
-        "--output", type=Path, default=defaults.output_file,
-        help="Archivo recibido (se sobrescribe si existe)",
-    )
+    parser.add_argument("--input", type=Path, help="TXT UTF-8 local, propio o de Gutenberg")
+    parser.add_argument("--output", type=Path, help="Archivo recibido (se sobrescribe si existe)")
+    parser.add_argument("--seccion-f", action="store_true", help="Generar el informe de desempeño")
+    parser.add_argument("--output-dir", type=Path, help="Directorio de resultados para --seccion-f")
     args = parser.parse_args()
-    run_simulation(SimulationConfig(args.input, args.output))
+
+    if args.seccion_f:
+        if args.output is not None:
+            parser.error("Usá --output-dir con --seccion-f.")
+        from experiments.performance import run_performance
+
+        input_file = args.input or load_config().input_file
+        output_dir = args.output_dir or input_file.with_name("seccion_f")
+        try:
+            run_performance(input_file, output_dir)
+        except (OSError, ValueError) as error:
+            parser.exit(1, f"No se pudo generar la sección F: {error}\n")
+        print(f"Informe de la sección F en {output_dir / 'informe.md'}")
+        return
+    if args.output_dir is not None:
+        parser.error("--output-dir requiere --seccion-f.")
+    run_simulation(SimulationConfig(args.input or defaults.input_file, args.output or defaults.output_file))
 
 
 if __name__ == "__main__":

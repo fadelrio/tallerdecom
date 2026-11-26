@@ -120,16 +120,26 @@ los enumera; el recorrido Huffman sigue funcionando con Unicode. El total
 - [x] Datos de D y E, con una corrida reproducible de AWGN a 6 dB.
 - [ ] Corregir `Eb` estimada para tasas de código menores que 1.
 
-### Otras etapas futuras
+### Apartados C y F
 
-- [x] Contratos de codificación y decodificación de canal del apartado C.
-- [ ] Implementación e integración de la codificación y decodificación de canal.
-- [ ] Análisis de desempeño con el barrido del apartado F.
+- [x] Codificación y decodificación de canal del Grupo 4.
+- [x] Barrido de desempeño PAM y FSK con y sin codificación de canal.
+
+El [informe F](res/seccion_f/informe.md) incluye curvas de SER y BER en AWGN
+de 0 a 10 dB, la comparación detallada de 4-PAM Gray y el CSV de resultados.
+Para regenerarlo desde la raíz del repositorio:
+
+```bash
+python main.py --seccion-f --output-dir res/seccion_f
+```
+
+`--input` permite elegir otro TXT UTF-8 para el barrido. La muestra de una
+línea a 6 dB se toma de `res/textito.txt`.
 
 ## Contratos del apartado de codificación de canal
 
-El apartado C tiene las interfaces definidas y la implementación pendiente.
-Los bloques se ubicarán en este recorrido:
+Los bloques de codificación y decodificación de canal se ubican en este
+recorrido:
 
 ```text
 Huffman → codificación de canal → modulación → canal → demodulación
@@ -145,10 +155,9 @@ codificador y el decodificador de canal; usa `code_rate=0.4` activada y
 [transmisor](transmitter/README.md), [receptor](receiver/README.md) y
 [utilidades comunes](common/README.md).
 
-La integración también deberá agregar y retirar el relleno propio de la
-modulación por separado del relleno de canal. Con M=8, el modulador actual
-agrupa de a tres bits y el descarte del sobrante puede dejar incompleta la
-última palabra de canal.
+El barrido de F agrega y retira el relleno de modulación por separado del
+relleno de canal. Para M=8 esto permite demodular los grupos de tres bits y
+recuperar todas las palabras de canal de diez bits.
 
 ## Ejecución y tests
 
