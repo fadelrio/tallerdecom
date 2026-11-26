@@ -1,7 +1,7 @@
 """Prueba las funciones de codificacion y decodificacion de canal.
 
 Ejecutar desde la raiz del proyecto:
-    python -m experiments.codificacion_canal
+    python -m experiments.test_channel
 """
 
 import numpy as np

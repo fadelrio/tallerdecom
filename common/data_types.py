@@ -257,7 +257,7 @@ class ChannelConfig:
     """Parámetros de la simulación de canal.
 
     Attributes:
-        ebno: Relación señal a ruido en decibelios.
+        ebno_dB: Relación Eb/N0 del bit de información en decibelios.
         N0: Densidad espectral de potencia del ruido, N₀.
         A futuro se incluirán otros efectos de canal como desvanecimiento, interferencia, etc.
     """

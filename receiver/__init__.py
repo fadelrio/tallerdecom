@@ -1,1 +1,1 @@
-"""Reconstrucción de fuente y contratos pendientes de demodulación PAM/FSK."""
+"""Demodulación PAM/FSK y decodificación de canal y fuente."""

@@ -32,18 +32,21 @@ los bits recuperados con la secuencia original antes de decodificar Huffman.
 
 ## Decodificación de canal
 
-`channel_decoder.py` declara dos funciones con implementación pendiente:
+`channel_decoder.py` implementa la decodificación por síndromes.
 
 - `decode_channel_word(received_word: str, parity_check_matrix: np.ndarray, syndrome_table: SyndromeTable) -> ChannelWordDecoding`
   recibe una palabra de `n` bits y devuelve la palabra resultante, el
   síndrome de la palabra recibida y la máscara aplicada.
 - `decode_channel(received_bits: str, parity_check_matrix: np.ndarray, syndrome_table: SyndromeTable, *, source_bit_length: int) -> DecodedChannel`
-  recibe el flujo demodulado sin relleno de modulación. Procesa palabras de
+  recibe el flujo demodulado de palabras completas. Procesa palabras de
   `n` bits, concatena los últimos `k` bits de cada resultado y recorta el
   relleno de canal según la longitud original. Devuelve un `EncodedSource`
   y los conteos de bloques con síndrome distinto de cero y de bloques
   detectados que quedaron sin corregir.
 
-Para un síndrome cero se registra una máscara de ceros. Si se detecta un error
-y se conserva la palabra recibida, la máscara vale `None`. La política para
-líderes de peso dos o más queda pendiente.
+Para un síndrome cero se registra una máscara de ceros. Para los demás
+síndromes se aplica por XOR el líder que indica la tabla, incluso si su peso
+es de dos o más. El decodificador actual siempre aplica una máscara con una
+tabla válida, de modo que `uncorrected_blocks` queda en cero aunque haya
+correcciones erróneas. Para el código del grupo 4, la corrección se garantiza
+cuando hay como máximo un error por palabra.

@@ -150,9 +150,12 @@ def format_source_report(
     Returns:
         Markdown con tablas y muestra, sin interpretación ni conclusiones.
 
+    Raises:
+        IndexError: Si el texto original tiene menos de 128 líneas.
+
     Notes:
-        repr permite distinguir controles y espacios. La primera línea
-        conserva su terminador. Se decodifican sus bits para la muestra.
+        repr permite distinguir controles y espacios. Se codifican y
+        decodifican las líneas 127 y 128 con sus terminadores para la muestra.
         Los totales no incluyen transporte del diccionario ni metadatos.
     """
     rows = build_source_table(statistics, huffman)
@@ -250,10 +253,13 @@ def format_source_report(
 
 
 def print_syndrome_table(syndrome_table: SyndromeTable) -> None:
-    """Imprime la tabla de sindromes y sus líderes.
+    """Imprime las máscaras para peso cero, peso uno y los pesos restantes.
 
     Args:
-        syndrome_table: Diccionario de sindromes a patrones de error.
+        syndrome_table: Diccionario de síndromes a patrones de error.
+
+    Notes:
+        Dentro de cada grupo las máscaras se ordenan lexicográficamente.
     """
     print("Error | Sindrome")
     ordered_entries = sorted(

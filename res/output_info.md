@@ -1,5 +1,10 @@
 # SISTEMA DE COMUNICACIONES — APARTADO B
 
+> Corrida archivada del recorrido Huffman directo. El comando actual
+> `python main.py` ejecuta la simulación con AWGN y genera un resumen.
+> El generador actual agrega la suma de Kraft-McMillan y usa las líneas
+> 127 y 128 para la muestra. [Cómo volver a generar las tablas](../README.md#datos-para-el-informe-b).
+
 - Entrada: <code>res/muchos_martin_fierro.txt</code>
 - Salida: <code>res/output.txt</code>
 

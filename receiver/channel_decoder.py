@@ -19,16 +19,16 @@ def decode_channel_word(
 
     Returns:
         Palabra resultante, síndrome original y máscara aplicada. Para un
-        síndrome cero, la máscara es de ceros. Si un error detectado se deja
-        sin corregir, devuelve la palabra recibida y la máscara es None.
+        síndrome cero, devuelve la palabra recibida y una máscara de ceros.
 
     Raises:
-        ValueError: Si la palabra tiene longitud incorrecta o bits inválidos.
-        NotImplementedError: Mientras la decodificación por palabra esté pendiente.
+        ValueError: Si la palabra o la matriz H son inválidas, falta el síndrome
+            en la tabla o su máscara tiene longitud incorrecta o bits inválidos.
 
     Notes:
         El síndrome se calcula como H por la palabra columna en GF(2).
-        La política para aplicar líderes de peso dos o más queda por definir.
+        Para un síndrome no nulo se aplica el líder asociado por XOR,
+        independientemente de su peso.
     """
     
     # Validar que la palabra contenga solamente bits.
@@ -99,8 +99,7 @@ def decode_channel(
     """Recupera los bits de fuente a partir de las palabras de canal recibidas.
 
     Args:
-        received_bits: Cadena binaria demodulada, con el relleno de modulación
-            ya retirado.
+        received_bits: Cadena binaria demodulada de palabras de canal completas.
         parity_check_matrix: Matriz binaria H de forma (n-k, n).
         syndrome_table: Tabla completa de síndromes y líderes de coset de H.
         source_bit_length: Cantidad de bits Huffman antes del relleno de canal.
@@ -108,6 +107,7 @@ def decode_channel(
     Returns:
         Bits Huffman recortados a su longitud original, cantidad de bloques con
         síndrome no nulo y cantidad de bloques detectados sin corregir.
+        Como se aplica una máscara a cada palabra, el segundo conteo es cero.
         Un flujo vacío con longitud original cero devuelve una cadena vacía
         y ambos conteos en cero.
 
@@ -115,7 +115,6 @@ def decode_channel(
         ValueError: Si el flujo contiene bits inválidos, la longitud original es
             negativa o la cantidad de bits recibidos difiere de n veces la
             cantidad de bloques necesaria para la longitud original.
-        NotImplementedError: Mientras la decodificación por flujo esté pendiente.
 
     Notes:
         Deduce n y k de la forma de H. Procesa cada bloque con

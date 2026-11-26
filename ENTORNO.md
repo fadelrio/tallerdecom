@@ -57,7 +57,7 @@ intérprete del entorno. Desde la raíz, en Linux/macOS:
 
 ```bash
 .venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python main.py
+.venv/bin/python main.py --output recibido_verificacion.txt
 .venv/bin/python -m pytest -q
 ```
 
@@ -65,7 +65,7 @@ En Windows (PowerShell):
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe main.py
+.\.venv\Scripts\python.exe main.py --output recibido_verificacion.txt
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
@@ -76,15 +76,18 @@ Con el entorno activado, los comandos son iguales en todos los sistemas:
 ```bash
 python -c "import sys; print(sys.executable)"
 python -m pip check
-python main.py
-python -m experiments.modulation_data
+python main.py --output recibido_verificacion.txt
+python -m experiments.informe_canal
+python -m experiments.modulation_data --output output/verificacion/modulation_info.md
 python -m pytest -q
 ```
 
-La primera salida debe apuntar al Python dentro de `.venv`. `main.py` procesa
-el TXT de `config.py` y escribe el texto recuperado. Con las rutas actuales,
-lee `res/muchos_martin_fierro.txt` y sobrescribe `res/output.txt`.
-`experiments.modulation_data` genera el Markdown y los tres PNG de D/E.
+La primera salida debe apuntar al Python dentro de `.venv`. `main.py` lee
+`res/textito.txt` y simula 4-PAM Gray con código de canal activo y AWGN
+a 12 dB. El destino por defecto es el archivo versionado `res/output.txt`.
+`experiments.informe_canal` imprime los datos de C por consola y
+`experiments.modulation_data` genera el Markdown y los tres PNG de D/E
+con `res/textito.txt` en esta verificación.
 
 Las dependencias directas son `pytest`, `numpy` y `matplotlib`. Matplotlib se
 usa para generar constelaciones e histogramas durante las pruebas y los

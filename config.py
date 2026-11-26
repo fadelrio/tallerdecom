@@ -40,7 +40,7 @@ def load_config() -> SimulationConfig:
     """Devuelve una configuración de ejemplo.
 
     Returns:
-        Rutas de entrada y salida relativas a la raíz del proyecto.
+        Rutas absolutas a res/muchos_martin_fierro.txt y res/output.txt.
 
     Notes:
         No lee ni crea archivos. Las rutas pueden editarse aquí.
@@ -138,10 +138,7 @@ def validate_modulation_config(config: ModulationConfig) -> None:
         raise ValueError("code_rate debe pertenecer al intervalo (0, 1].")
 
 def load_channel_config(ebno_dB: float, eb: float) -> ChannelConfig:
-    """
-    Crea la configuración del canal
-
-    """
+    """Calcula N0 a partir de Eb nominal y Eb/N0 de información en dB."""
     ebno_veces = 10 ** (ebno_dB / 10)  # Convertir dB a lineal
     N0 = eb / ebno_veces  # Densidad espectral de potencia del ruido
     return ChannelConfig(ebno_dB=ebno_dB, N0=N0)

@@ -19,7 +19,7 @@ def estimate_energies(
     """Estima las energías medias de la secuencia transmitida.
 
     Args:
-        symbols: Coordenadas reales no vacías (N, D), incluyendo el símbolo final.
+        symbols: Coordenadas reales no vacías (N, D) de símbolos transmitidos.
         config: Orden de modulación y tasa de código compartidos.
 
     Returns:
@@ -32,6 +32,7 @@ def estimate_energies(
     Notes:
         Usar la energía en una base ortonormal. No suponer equiprobabilidad en
         la muestra ni forzar el resultado al Eb nominal de la configuración.
+        La implementación actual devuelve Eb igual a Ec para cualquier tasa.
     """
 
     validate_modulation_config(config)
@@ -72,7 +73,7 @@ def theoretical_energies(config: ModulationConfig) -> EnergyStatistics:
 def estimate_symbol_error_rate(
     transmitted: np.ndarray, decided: np.ndarray,
 ) -> float:
-    """Comparará símbolos transmitidos con símbolos decididos.
+    """Compara símbolos transmitidos con símbolos decididos.
 
     Args:
         transmitted: Coordenadas de la constelación transmitidas (N, D).
@@ -82,13 +83,11 @@ def estimate_symbol_error_rate(
         Frecuencia de símbolos distintos, entre cero y uno.
 
     Raises:
-        NotImplementedError: Mientras la comparación esté pendiente.
-        ValueError: En la futura implementación, para vacío, formas diferentes
-            o coordenadas no finitas.
+        ValueError: Para vacío, formas incompatibles o coordenadas no
+            numéricas o no finitas.
 
     Notes:
-        Contar un símbolo erróneo aunque cambien varias coordenadas. Incluir
-        el símbolo final con relleno. No recibir observaciones con ruido.
+        Cuenta un símbolo erróneo aunque cambien varias coordenadas.
     """
 
     transmitted = np.asarray(transmitted)

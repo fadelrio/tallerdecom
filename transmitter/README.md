@@ -15,7 +15,8 @@
 
 Los módulos de fuente están implementados y conectados al principal. No hacen
 E/S ni normalizan texto. Las tablas del informe se preparan en common.
-La modulación se usa en `main.run_modulation_simulation` y en los experimentos.
+La modulación se usa en la CLI, en `main.run_modulation_simulation` y en los
+experimentos.
 El vector de palabras por carácter se obtiene con
 `list(encoded.iter_codewords(huffman.codebook))`. Se materializa solo a pedido.
 
@@ -37,7 +38,7 @@ Los flujos con métricas requieren al menos un grupo completo. El orquestador
 
 ## Codificación de canal
 
-`channel_encoder.py` declara dos funciones con implementación pendiente:
+`channel_encoder.py` implementa la codificación de palabras y flujos en GF(2).
 
 - `encode_channel_word(message_bits: str, code: ChannelCodeConfig) -> str`
   recibe un mensaje de `k` bits y devuelve una palabra de `n` bits, con el

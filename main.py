@@ -55,7 +55,7 @@ def main() -> None:
 
 
 def run_simulation(config: SimulationConfig) -> None:
-    """Procesa un TXT con Huffman, código de canal, 2-PAM y sus decodificadores.
+    """Procesa un TXT con Huffman, 4-PAM Gray, AWGN y código de canal opcional.
 
     Args:
         config: Rutas del archivo de entrada UTF-8 y de salida.
@@ -168,15 +168,13 @@ def run_modulation_simulation(
         escribe/relee el texto recuperado. Los errores de E/S se informan.
 
     Raises:
-        NotImplementedError: Si una dependencia sigue pendiente o el selector
-            aún no aplica el etiquetamiento o la tasa de código solicitados.
+        NotImplementedError: Si se solicita etiquetado distinto de Gray o
+            una tasa de código distinta de 1 en este orquestador.
         TypeError: Si los parámetros tienen tipos incompatibles.
         ValueError: Si la configuración o Eb/N0 son inválidos.
 
     Notes:
-        La BER medida cuenta los bits descartados al modular. Las funciones
-        de cálculo siguen en sus módulos. No oculta sus pendientes
-        ni modifica la CLI del apartado B. No incorpora codificación de canal.
+        La BER medida cuenta los bits descartados al modular.
         Los gráficos se llaman <salida>.constellation.png y
         <salida>.histogram.png. El directorio de salida debe existir.
     """
@@ -261,8 +259,9 @@ def cli() -> None:
     """Selecciona archivos desde la terminal y ejecuta la simulación.
 
     Notes:
-        Sin argumentos usa textito.txt y output.txt junto a las rutas de
-        config.py. --input acepta archivos UTF-8 locales.
+        Sin argumentos usa res/textito.txt y res/output.txt.
+        --seccion-f usa res/muchos_martin_fierro.txt por defecto.
+        --input acepta archivos UTF-8 locales.
     """
     defaults = _default_simulation_config()
     parser = argparse.ArgumentParser(

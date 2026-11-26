@@ -1,4 +1,4 @@
-"""Contratos de demodulación; las decisiones quedan por implementar."""
+"""Demodulación PAM y FSK por distancia mínima."""
 
 from common.constellations import build_constellation
 from common.data_types import DemodulatedData, ModulatedData
@@ -9,24 +9,17 @@ import numpy as np
 def demodulation(
     modulated: ModulatedData, config: ModulationConfig,
 ) -> DemodulatedData:
-    """Seleccionará el demodulador y recuperará la secuencia binaria.
+    """Selecciona el demodulador PAM o FSK y recupera la secuencia binaria.
 
     Args:
-        modulated: Coordenadas recibidas (N, D) y cantidad de bits de relleno.
+        modulated: Coordenadas recibidas (N, D).
         config: Parámetros compartidos con el transmisor.
 
     Returns:
-        Símbolos decididos (N, D) y bits sin relleno. Podría devolverse solo la 
-        tira de bits, pero puede ser útil conservar los símbolos obtenidos en el receptor. 
-        La entrada vacía válida devolverá una matriz (0, D) y una cadena vacía.
+        Coordenadas decididas y etiquetas binarias concatenadas.
 
     Raises:
-        NotImplementedError: Mientras el selector esté pendiente.
-        ValueError: En la futura implementación, para entradas incompatibles.
-
-    Notes:
-        Delegar en PAM o FSK.
-        Las funciones específicas tendrán el mismo contrato de salida.
+        ValueError: Si el esquema indicado es distinto de PAM y FSK.
     """
     if config.tipo == "PAM":
         return demodulation_PAM(modulated, config)
@@ -41,23 +34,17 @@ def demodulation(
 def demodulation_PAM(
     modulated: ModulatedData, config: ModulationConfig,
 ) -> DemodulatedData:
-    """Decidirá símbolos PAM y recuperará sus etiquetas binarias.
+    """Decide símbolos PAM y recupera sus etiquetas binarias.
 
     Args:
-        modulated: Coordenadas recibidas (N, 1), con metadato de relleno.
+        modulated: Coordenadas recibidas (N, 1).
         config: Configuración PAM usada en el transmisor.
 
     Returns:
-        N símbolos de la constelación y la cadena binaria sin relleno.
-
-    Raises:
-        NotImplementedError: Mientras el demodulador esté pendiente.
-        ValueError: En la futura implementación, para entradas incompatibles.
+        N símbolos de la constelación y sus etiquetas binarias concatenadas.
 
     Notes:
-        Usar la constelación común y su etiquetamiento. En empates de distancia,
-        elegir la primera fila de la constelación. Admitir entrada vacía válida.
-        No decodificar Huffman ni comparar directamente coordenadas con ruido.
+        En empates de distancia se elige la primera fila de la constelación.
     """
     constellation = build_constellation(config)
     simbolos_ruidosos = modulated.symbols
@@ -80,22 +67,17 @@ def demodulation_PAM(
 def demodulation_FSK(
     modulated: ModulatedData, config: ModulationConfig,
 ) -> DemodulatedData:
-    """Decidirá símbolos de FSK ortogonal con recepción coherente.
+    """Decide símbolos de FSK ortogonal con recepción coherente.
 
     Args:
-        modulated: Coordenadas recibidas (N, M), con metadato de relleno.
+        modulated: Coordenadas recibidas (N, M).
         config: Configuración FSK usada en el transmisor.
 
     Returns:
-        N símbolos de la constelación y la cadena binaria sin relleno.
-
-    Raises:
-        NotImplementedError: Mientras el demodulador esté pendiente.
-        ValueError: En la futura implementación, para entradas incompatibles.
+        N símbolos de la constelación y sus etiquetas binarias concatenadas.
 
     Notes:
-        Usar la constelación común. En empates elegir su primera fila.
-        Admitir entrada vacía válida. No sintetizar ni procesar portadoras.
+        En empates de distancia se elige la primera fila de la constelación.
     """
     constellation = build_constellation(config)
     symbolos_ruidosos = modulated.symbols

@@ -20,6 +20,7 @@ def decode_source(encoded: EncodedSource, codebook: dict[str, str], discard_inco
     Args:
         encoded: Secuencia binaria representada como cadena de bits.
         codebook: Palabras Huffman asociadas a símbolos caracteres Unicode.
+        discard_incomplete: Si es verdadero, descarta una palabra final incompleta.
 
     Returns:
         Texto reconstruido a partir de la secuencia binaria y el código.
@@ -27,7 +28,7 @@ def decode_source(encoded: EncodedSource, codebook: dict[str, str], discard_inco
     Raises:
         TypeError: Si codebook no es un diccionario.
         ValueError: Si hay bits inválidos, palabras duplicadas, una secuencia
-            incompatible o una palabra final incompleta.
+            incompatible o una palabra final incompleta con descarte desactivado.
 
     Notes:
         Reconoce palabras y recupera los caracteres originales.

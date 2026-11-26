@@ -1,1 +1,1 @@
-"""Análisis y codificación de fuente, PAM existente y contrato de FSK."""
+"""Análisis de fuente, codificación de fuente y canal, y modulación PAM/FSK."""

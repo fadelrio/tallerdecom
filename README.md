@@ -1,26 +1,21 @@
 # Sistema de comunicaciones digitales
 
-Proyecto académico TA137. Incluye el recorrido de fuente de los apartados A/B
-y la modulación, demodulación y obtención de datos para los apartados D/E.
-El análisis de fuente usa puntos de código Unicode de Python `str`.
+Proyecto académico TA137. Simula un sistema de comunicaciones con fuente
+de texto, compresión Huffman, codificación de canal opcional y modulación
+en el espacio de señales.
 
 ## Arquitectura
 
 ```text
-.txt UTF-8 → lectura → análisis de caracteres → Huffman → bits
-→ conexión directa → decodificación Huffman → texto → escritura .txt UTF-8 → comparación
+TXT UTF-8 → análisis de fuente → Huffman → [codificación de canal]
+→ 4-PAM Gray → canal AWGN → demodulación → [decodificación de canal]
+→ decodificación Huffman → TXT recuperado → comparación
 ```
 
-Ese es el flujo de la CLI actual. La función `run_modulation_simulation`
-ya conecta las etapas del siguiente recorrido:
-
-```text
-bits Huffman → modulación → coordenadas → demodulación → bits recuperados
-→ decodificación Huffman → texto
-```
-
-`main` y la CLI ejecutan el flujo B. El orquestador de modulación mide energías,
-errores y frecuencias de símbolos. El canal AWGN se usa en los experimentos.
+Este es el recorrido de `python main.py`. Los bloques entre corchetes se
+habilitan juntos con `CHANNEL_CODING_ENABLED` en `main.py`.
+La API `run_modulation_simulation` ofrece una corrida separada sin ruido
+con métricas de modulación, constelación e histograma.
 
 La lectura y la escritura conservan mayúsculas, acentos, espacios, controles,
 BOM y saltos CR/LF/CRLF.
@@ -30,9 +25,8 @@ La representación como bytes solo aparece al leer/escribir el archivo UTF-8.
 
 ## Estructura
 
-- `main.py`: lectura, rechazo controlado del vacío, transmisión de fuente,
-  recepción directa, escritura, comparación y tablas del apartado B;
-  `run_modulation_simulation` orquesta la etapa nueva como entrada separada.
+- `main.py` contiene la CLI y los orquestadores `run_simulation` y
+  `run_modulation_simulation`.
 - `config.py` define las rutas de fuente, los parámetros de modulación y el
   cálculo de `N0` a partir de `Eb/N0`.
 - `channel/channel.py` aplica ruido AWGN a las coordenadas moduladas.
@@ -43,6 +37,10 @@ La representación como bytes solo aparece al leer/escribir el archivo UTF-8.
 - `transmitter/huffman.py`: árbol, código, estadísticas y eficiencia.
 - `transmitter/source_encoder.py`: codificación por bloques de 65536 caracteres.
 - `receiver/source_decoder.py`: reconstrucción de texto desde los bits.
+- `common/channel_code.py` construye la matriz de paridad y la tabla de
+  síndromes, y calcula los parámetros del código.
+- `transmitter/channel_encoder.py` y `receiver/channel_decoder.py` implementan
+  la codificación de canal y la decodificación por síndromes.
 - `transmitter/modulation.py`: moduladores PAM y FSK ortogonal.
 - `receiver/demodulation.py`: decisiones PAM y FSK por distancia mínima.
 - `common/constellations.py`: definición común de coordenadas y etiquetas.
@@ -54,7 +52,7 @@ La representación como bytes solo aparece al leer/escribir el archivo UTF-8.
 - `experiments/` contiene los scripts exploratorios y el generador de datos de D/E.
 - `requirements.txt`: pytest, NumPy y Matplotlib.
 - `ENTORNO.md`: preparación del entorno sin depender de ningún editor o agente.
-- Los `__init__.py` identifican paquetes; cada paquete tiene su propio README.
+- Los README de cada área detallan sus interfaces y modos de ejecución.
 
 ## Contratos de fuente
 
@@ -101,8 +99,7 @@ los enumera; el recorrido Huffman sigue funcionando con Unicode. El total
 - [x] Análisis de caracteres, probabilidades y entropía.
 - [x] Huffman, mínimo promedio teórico, promedio, varianza y propiedad prefijo.
 - [x] Eficiencia, codificación, decodificación y archivo recibido.
-- [x] Acceso a palabras binarias por carácter e impresión de tablas.
-- [x] Preparación estructurada de las tablas del informe.
+- [x] Acceso a palabras binarias por carácter y funciones para el informe B.
 - [x] Referencia fija Windows-1252 de 8 bits identificada en la salida.
 - [ ] Completar validaciones de códigos malformados del decodificador.
 
@@ -110,7 +107,7 @@ los enumera; el recorrido Huffman sigue funcionando con Unicode. El total
 
 - [x] Modulación y demodulación PAM/FSK para grupos completos de bits.
 - [x] Experimentos de modulación, BER y energía media.
-- [x] Validación de configuración, conectada al cargador y a la nueva simulación.
+- [x] Validación de configuración, conectada al cargador y al orquestador sin ruido.
 - [x] Presentación de energías, errores e histograma en Markdown.
 - [x] Orquestación sin ruido con pruebas de recuperación de texto.
 - [x] Constelación compartida con etiquetado configurable y ajuste de energía por tasa.
@@ -122,8 +119,13 @@ los enumera; el recorrido Huffman sigue funcionando con Unicode. El total
 
 ### Apartados C y F
 
-- [x] Codificación y decodificación de canal del Grupo 4.
+- [x] Codificación y decodificación de canal del grupo 4, integradas en la CLI.
+- [x] Generador de datos y demostración de corrección del apartado C.
+- [x] Comparación puntual con y sin código a 6 y 12 dB.
 - [x] Barrido de desempeño PAM y FSK con y sin codificación de canal.
+
+El [fragmento para el informe](res/fragmento_informe.md) reúne los resultados
+de fuente, código de canal y modulación, y la comparación preliminar de F.
 
 El [informe F](res/seccion_f/informe.md) incluye curvas de SER y BER en AWGN
 de 0 a 10 dB, la comparación detallada de 4-PAM Gray y el CSV de resultados.
@@ -136,50 +138,69 @@ python main.py --seccion-f --output-dir res/seccion_f
 `--input` permite elegir otro TXT UTF-8 para el barrido. La muestra de una
 línea a 6 dB se toma de `res/textito.txt`.
 
-## Contratos del apartado de codificación de canal
+## Codificación de canal
 
-Los bloques de codificación y decodificación de canal se ubican en este
-recorrido:
+`config.GROUP_4_CHANNEL_CODE` contiene la matriz generadora del código
+sistemático (10, 4), con tasa 0.4 y distancia mínima 3. El código permite
+detectar hasta dos errores por palabra al comprobar el síndrome y garantiza
+corregir un error por palabra. El receptor aplica el líder de peso mínimo
+asociado a cada síndrome. Con varios errores por palabra puede elegir una
+palabra de código distinta de la transmitida, incluso si el conteo de bloques
+detectados sin corregir es cero.
 
-```text
-Huffman → codificación de canal → modulación → canal → demodulación
-→ decodificación de canal → decodificación Huffman
+Con el selector apagado, la tasa es 1.0 y el modulador descarta el último bit
+Huffman si el total es impar. Con el selector encendido, el codificador completa
+el último bloque de cuatro bits con ceros y el decodificador recorta el relleno
+usando la longitud original. Cada palabra de diez bits ocupa cinco símbolos
+4-PAM. En el barrido de F, el relleno de modulación se agrega y se retira por
+separado del relleno de canal, de modo que (M=8) también recupera palabras
+de canal completas.
+
+La comparación de texto de la CLI mide el resultado final del flujo con
+ruido. Los archivos [CC_OFF.txt](res/CC_OFF.txt) y [CC_ON.txt](res/CC_ON.txt)
+son muestras guardadas de ejecuciones anteriores.
+
+```bash
+python -m experiments.informe_canal
+python -m experiments.test_channel
 ```
 
-`config.GROUP_4_CHANNEL_CODE` contiene los parámetros y la matriz generadora
-asignados al grupo 4. El código sistemático (10, 4) tiene tasa 0.4, distancia
-mínima 3 y corrección garantizada de un error por palabra. La macro booleana
-`CHANNEL_CODING_ENABLED` en `main.py` activa o desactiva conjuntamente el
-codificador y el decodificador de canal; usa `code_rate=0.4` activada y
-`code_rate=1.0` desactivada. Los contratos se documentan en los README de
+El primer comando imprime G, H, los parámetros, la tabla de síndromes y un
+ejemplo de corrección. El segundo comprueba el código y los 160 errores
+posibles de un bit sobre las 16 palabras válidas. Los README de
 [transmisor](transmitter/README.md), [receptor](receiver/README.md) y
-[utilidades comunes](common/README.md).
+[utilidades comunes](common/README.md) detallan las interfaces.
 
-El barrido de F agrega y retira el relleno de modulación por separado del
-relleno de canal. Para M=8 esto permite demodular los grupos de tres bits y
-recuperar todas las palabras de canal de diez bits.
+## Ejecución y pruebas
 
-## Ejecución y tests
-
-Requiere Python 3.10 o posterior. Ver [ENTORNO.md](ENTORNO.md).
+Requiere Python 3.10 o posterior. Ver [ENTORNO.md](ENTORNO.md) para instalar las
+dependencias.
 
 ```bash
 python main.py
-python -m experiments.modulation_data
+python main.py --input "textos/pg12345.txt" --output "recibido_gutenberg.txt" > resumen.md
 python -m pytest -q
 ```
 
-Si la entrada no existe, está vacía o no es UTF-8 válido, el principal
-muestra un error y no escribe salida. No permite
-que las rutas resueltas de entrada y salida sean iguales. La salida configurada
-se sobrescribe cuando la ejecución es válida.
+La CLI usa por defecto `res/textito.txt` y crea o sobrescribe `res/output.txt`.
+Transmite con 4-PAM Gray, Eb nominal de 1 y AWGN a 12 dB de Eb/N0, con semilla
+42 y codificación de canal activa (tasa 0,4). Para desactivarla, asignar
+`False` a `CHANNEL_CODING_ENABLED` en `main.py`. Usar `--output` para
+conservar el `res/output.txt` versionado. El resumen impreso indica la cantidad
+de bits Huffman, la configuración del canal, si los textos coinciden y su
+cantidad de caracteres. Con el código activo, también muestra la longitud
+del flujo codificado y los conteos de bloques detectados.
 
-Las pruebas verifican contratos, Unicode, acentos, controles, bloques, errores,
-ida y vuelta y E/S textual. Los experimentos manuales se documentan en
-[experiments/README.md](experiments/README.md).
+Para usar un texto propio, pasar su ruta con `--input`. En Gutenberg, descargar
+la versión de texto plano UTF-8 y pasar la ruta del TXT. El archivo completo,
+incluidos encabezado y licencia, participa en el análisis. Las rutas explícitas
+se resuelven desde el directorio de trabajo. La carpeta de salida debe existir
+y los destinos del texto recibido y de la redirección deben ser distintos del
+original y entre sí. Si la entrada falta, está vacía, tiene UTF-8 inválido o
+coincide con la ruta de salida, la CLI informa el error.
 
-Consultar el [estado de la suite](tests/README.md) para ver los fallos conocidos
-y la selección de pruebas de métricas, gráficos y orquestación.
+Ver el [estado de las pruebas](tests/README.md) y la
+[guía de experimentos](experiments/README.md).
 
 ## Contratos del apartado de modulación
 
@@ -234,17 +255,18 @@ en un corte ortonormal por el origen y proyecta las muestras en ese plano.
 
 ## Datos para los apartados D y E
 
-Ejecutar desde la raíz con las dependencias de `requirements.txt` instaladas.
+El [Markdown de datos](res/modulation_info.md) y sus tres PNG versionados usan
+`res/muchos_martin_fierro.txt`. La tabla cubre PAM y FSK con M = 2, 4, 8 y 16.
+Los gráficos y la corrida AWGN usan 4-PAM Gray a 6 dB, con tasa 1 y semilla 42.
+Para reproducirlos en una carpeta aparte, ejecutar desde la raíz con el
+entorno activado.
 
 ```bash
-python -m experiments.modulation_data
+python -m experiments.modulation_data --input res/muchos_martin_fierro.txt --output output/informe/modulation_info.md
 ```
 
-Genera [el Markdown de datos](res/modulation_info.md) y sus tres PNG en `res/`.
-La tabla cubre PAM y FSK con M = 2, 4, 8 y 16. Para los gráficos y la corrida
-con AWGN a 6 dB se usa 4-PAM Gray sobre `res/textito.txt`, con semilla 42.
-Esta corrida usa tasa 1. Se puede cambiar la muestra con `--input`, `--tipo`
-y `--orden`, y el destino del Markdown y sus PNG con `--output`.
+El generador usa `res/textito.txt` cuando se omite `--input`. También admite
+`--tipo` y `--orden` para cambiar la modulación de los gráficos y la corrida.
 
 ## Uso de la orquestación de modulación
 
@@ -269,90 +291,33 @@ archivo recibido. El directorio debe existir. El Markdown se imprime por
 consola y se informan los errores de E/S.
 Esta entrada admite Gray y tasa 1.0.
 
-## Mantenimiento
-
-Actualizar código, pruebas, docstrings y README juntos. No marcar como
-implementadas interfaces que solo lanzan `NotImplementedError`.
-
 ## Datos para el informe B
 
-`python main.py` usa `res/muchos_martin_fierro.txt` como entrada y sobrescribe
-`res/output.txt` con el texto recibido. También se puede elegir cada ruta por
-terminal. La salida de datos se organiza en seis secciones.
-
-1. Carácter escapado, identificador Unicode, cantidad, probabilidad, código y longitud.
-2. Verificación de prefijo por pares, indicador del constructor, alfabeto y longitudes.
-3. Entropía, mínimo promedio teórico, promedio real, varianza, eficiencia y código fijo.
-4. Totales de bits Huffman y referencia fija (sin diccionario ni metadatos).
-5. Muestra de las líneas 127 y 128, palabras binarias por carácter, bits
-   concatenados y texto decodificado, con los controles escapados.
-6. Igualdad de los textos y cantidades de caracteres, tras releer el archivo recibido.
-
-La muestra requiere al menos 128 líneas según `str.splitlines()`. Con un texto
-más corto, el programa escribe el archivo recibido y luego falla con `IndexError`
-al preparar el Markdown. El título de la muestra conserva el rótulo «Primera
-línea» y el campo «En archivo recibido» muestra el prefijo del archivo.
-[Salida guardada de una corrida anterior](res/output_info.md).
-
-Para guardar el Markdown en un archivo independiente, redirigir la salida.
+[El informe guardado](res/output_info.md) corresponde al recorrido directo
+Huffman sobre `res/muchos_martin_fierro.txt`. Contiene las métricas de fuente,
+la referencia de 8 bits, la muestra y la comparación del texto recuperado.
+Para volver a generar las tablas, usar `format_source_report` con una entrada
+de al menos 128 líneas. La muestra actual usa las líneas 127 y 128 bajo el
+rótulo histórico «Primera línea». El campo «En archivo recibido» muestra el
+prefijo del texto recuperado.
 
 ```bash
-python main.py > datos_informe.md
+python - <<'PYTHON' > datos_informe_B.md
+from pathlib import Path
+
+from common.file_utils import compare_data, read_file
+from common.report_utils import format_source_report
+from receiver.source_decoder import decode_source
+from transmitter.huffman import build_huffman_code
+from transmitter.source_analysis import analyze_source
+from transmitter.source_encoder import encode_source
+
+original = read_file(Path("res/muchos_martin_fierro.txt"))
+statistics = analyze_source(original)
+huffman = build_huffman_code(statistics.probabilities)
+encoded = encode_source(original, huffman.codebook)
+received = decode_source(encoded, huffman.codebook)
+comparison = compare_data(original, received)
+print(format_source_report(original, received, statistics, huffman, encoded, comparison))
+PYTHON
 ```
-
-Usar un destino distinto de la entrada y del archivo recibido.
-
-## Usar textos propios o descargados de Gutenberg
-
-La CLI admite archivos locales UTF-8. Para generar el Markdown de B, elegir un
-texto de al menos 128 líneas. Las rutas de ejemplo se pasan por terminal.
-
-```bash
-python main.py --input "textos/mi texto.txt" --output "recibido_propio.txt"
-python main.py --input "textos/pg12345.txt" --output "recibido_gutenberg.txt"
-python main.py --help
-```
-
-Las rutas de ejemplo deben reemplazarse por las de los archivos que tengas.
-En Gutenberg, descargar la versión de texto plano UTF-8 de la obra (no HTML,
-EPUB ni ZIP) y pasar la ruta del `.txt` guardado a `--input`. La descarga se
-hace manualmente; el programa no necesita Internet ni dependencias nuevas.
-Si el archivo tiene otra codificación, convertir una copia a UTF-8 antes de
-usarla; nunca se sustituyen silenciosamente los caracteres inválidos.
-
-Se conserva todo el archivo, incluidos encabezado, licencia y controles.
-Esos caracteres también participan en las estadísticas. Para estudiar solo
-el cuerpo de la obra, preparar otra copia del TXT y usarla como entrada;
-la comparación siempre se realiza contra esa entrada elegida.
-
-Sin argumentos, se mantienen las rutas de `config.py`. Las rutas pasadas por
-terminal se resuelven desde el directorio de trabajo. La carpeta de salida
-debe existir y el archivo de salida no debe ser el original.
-
-Para guardar las tablas de una ejecución:
-
-```bash
-python main.py --input "textos/pg12345.txt" --output "recibido_gutenberg.txt" > datos_gutenberg.md
-```
-
-Los libros completos pueden consumir bastante memoria: toda la fuente y la
-cadena de bits se mantienen en memoria. El procesamiento por bloques limita
-la lista temporal del codificador, pero no convierte el sistema en streaming.
-
-## Salida Markdown
-
-En el apartado B, `main.py` imprime las tablas en Markdown por consola y
-escribe el texto recibido en `--output`. Los símbolos especiales se escapan en
-las tablas y la muestra se incluye en un bloque literal.
-
-```bash
-# Ver el Markdown por consola
-python main.py --input "mi_texto.txt" --output "recibido.txt"
-
-# Guardar la salida cuando se desee
-python main.py --input "mi_texto.txt" --output "recibido.txt" > informe.md
-```
-
-La redirección la realiza la terminal. `informe.md` debe ser distinto tanto del
-archivo de entrada como del archivo recibido, porque `>` abre el destino antes
-de que comience el programa.

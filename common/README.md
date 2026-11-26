@@ -12,7 +12,9 @@
 - `report_utils.py`: `build_source_table` prepara filas por carácter;
   `build_coding_report` calcula métricas y totales con referencia Windows-1252.
   `format_source_report` devuelve Markdown con las seis secciones de datos del apartado B.
+  La muestra usa las líneas 127 y 128 de la fuente.
   `print_source` y `print_huffman` siguen disponibles para pruebas manuales.
+  `print_syndrome_table` imprime las máscaras y sus síndromes para el informe C.
   Para caracteres fuera de Windows-1252 se indica que la referencia no es aplicable.
 - `README.md`: contratos y estado del paquete.
 
@@ -72,7 +74,7 @@ resultados esperados para ejemplos pequeños.
 `ChannelWordDecoding`, `DecodedChannel`, `ChannelCodeParameters` y el alias
 `SyndromeTable`. Los flujos binarios se representan como cadenas de '0' y '1'.
 
-`channel_code.py` declara las funciones compartidas con implementación pendiente:
+`channel_code.py` implementa las funciones que comparten transmisor y receptor.
 
 - `build_parity_check_matrix(code: ChannelCodeConfig) -> np.ndarray` recibe
   la generadora sistemática `G = [P | I_k]` de forma `(k, n)` y devuelve
