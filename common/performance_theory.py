@@ -1,4 +1,4 @@
-"""Referencias condicionadas al texto para la comparación de 4-PAM Gray."""
+"""Referencias condicionadas al texto para comparaciones de PAM."""
 
 from dataclasses import dataclass
 from math import erfc, sqrt
@@ -6,11 +6,19 @@ from math import erfc, sqrt
 import numpy as np
 
 from common.constellations import build_constellation
+from common.modulation_metrics import theoretical_error_rates
 from config import GROUP_4_CHANNEL_CODE, ModulationConfig, load_channel_config
 
 
 @dataclass(frozen=True)
 class Pam4Reference:
+    ser: float
+    channel_ber: float
+    residual_ber: float
+
+
+@dataclass(frozen=True)
+class Pam2Reference:
     ser: float
     channel_ber: float
     residual_ber: float
@@ -66,6 +74,34 @@ def pam4_reference(
     return Pam4Reference(ser, channel_ber, residual_ber)
 
 
+def pam2_reference(
+    eb_n0_db: int | float,
+    *,
+    message_codewords: np.ndarray | None = None,
+    decoded_words: np.ndarray | None = None,
+    message_counts: np.ndarray | None = None,
+) -> Pam2Reference:
+    """Calcula la referencia de 2-PAM binaria, con o sin el código (10, 4)."""
+    coded = message_counts is not None
+    if coded != (message_codewords is not None) or coded != (decoded_words is not None):
+        raise ValueError("La referencia con FEC requiere las tres tablas de palabras.")
+
+    code = GROUP_4_CHANNEL_CODE
+    config = ModulationConfig(2, "PAM", code_rate=code.k / code.n if coded else 1.0)
+    rates = theoretical_error_rates(config, eb_n0_db)
+    labels = np.array([int(label, 2) for label in build_constellation(config).labels])
+    transitions = np.full((2, 2), rates.symbol_error_rate)
+    np.fill_diagonal(transitions, 1 - rates.symbol_error_rate)
+
+    residual_ber = rates.bit_error_rate
+    if coded:
+        residual_ber = _coded_ber(
+            transitions, labels, message_codewords, decoded_words, message_counts,
+            np.array([word.bit_count() for word in range(16)]),
+        )
+    return Pam2Reference(rates.symbol_error_rate, rates.bit_error_rate, residual_ber)
+
+
 def _decision_probabilities(levels: np.ndarray, noise_std: float) -> np.ndarray:
     """Calcula P(decidido | enviado) integrando la gaussiana en cada región."""
     midpoints = (levels[1:] + levels[:-1]) / 2
@@ -90,12 +126,14 @@ def _coded_ber(
     message_counts: np.ndarray,
     weights: np.ndarray,
 ) -> float:
-    """Promedia errores sobre las 4**5 decisiones posibles para cada mensaje."""
-    shifts = np.arange(8, -1, -2)
+    """Promedia errores sobre todas las decisiones de una palabra codificada."""
+    symbol_width = (len(labels) - 1).bit_length()
+    symbol_mask = (1 << symbol_width) - 1
+    shifts = np.arange(GROUP_4_CHANNEL_CODE.n - symbol_width, -1, -symbol_width)
     index_for_label = np.argsort(labels)
-    sent = index_for_label[(message_codewords[:, None] >> shifts) & 3]
-    received = np.arange(4**5)
-    decided = index_for_label[(received[:, None] >> shifts) & 3]
+    sent = index_for_label[(message_codewords[:, None] >> shifts) & symbol_mask]
+    received = np.arange(1 << GROUP_4_CHANNEL_CODE.n)
+    decided = index_for_label[(received[:, None] >> shifts) & symbol_mask]
     word_probabilities = transitions[sent[:, None, :], decided[None, :, :]].prod(axis=2)
 
     differences = np.arange(16)[:, None] ^ decoded_words[None, :]

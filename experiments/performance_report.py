@@ -54,8 +54,8 @@ def write_performance_report(
                 _plot_orders(output_dir / _order_figure(scheme, coded, metric),
                              scheme, coded, metric, by_order)
 
-    off = curves["PAM", 4, False]
-    on = curves["PAM", 4, True]
+    off = curves["PAM", 2, False]
+    on = curves["PAM", 2, True]
     for metric in ("ser", "ber"):
         _plot_comparison(output_dir / _comparison_figure(metric), off, on, metric)
     report = _format_report(curves, input_file, source_bits, frame_starts, frame_bits, seed, sample)
@@ -76,8 +76,8 @@ def _write_csv(path: Path, points: Sequence[PerformancePoint]) -> None:
             "ser_simulada", "bits_canal_errados", "bits_canal", "ber_canal_simulada",
             "bits_huffman_errados", "bits_huffman", "ber_residual_simulada",
             "ser_teorica_equiprobable", "ber_canal_teorica_equiprobable",
-            "ser_teorica_4pam_ponderada", "ber_canal_teorica_4pam_ponderada",
-            "ber_residual_teorica_4pam_ponderada",
+            "ser_teorica_2pam_comparativa", "ber_canal_teorica_2pam_comparativa",
+            "ber_residual_teorica_2pam_comparativa",
         ])
         for p in points:
             writer.writerow([
@@ -96,7 +96,7 @@ def _order_figure(scheme: str, coded: bool, metric: str) -> str:
 
 
 def _comparison_figure(metric: str) -> str:
-    return f"pam4_comparacion_{metric}.png"
+    return f"pam2_comparacion_{metric}.png"
 
 
 def _new_plot(title: str, metric: str) -> tuple[Figure, Axes]:
@@ -137,7 +137,7 @@ def _plot_orders(
     path: Path, scheme: str, coded: bool, metric: str, curves: Sequence[Sequence[PerformancePoint]],
 ) -> None:
     mode = "con código (10, 4)" if coded else "sin código"
-    kind = "BER residual" if coded and metric == "ber" else metric.upper()
+    kind = metric.upper()
     figure, axes = _new_plot(f"{scheme} {mode} · {kind}", metric)
     has_theory = metric == "ser" or not coded
     zero_results = []
@@ -156,15 +156,15 @@ def _plot_orders(
 def _comparison_value(point: PerformancePoint, metric: str) -> float:
     value = point.comparison_ser if metric == "ser" else point.comparison_info_ber
     if value is None:
-        raise ValueError("Falta la referencia teórica ponderada de 4-PAM.")
+        raise ValueError("Falta la referencia teórica comparativa de 2-PAM.")
     return value
 
 
 def _plot_comparison(
     path: Path, off: Sequence[PerformancePoint], on: Sequence[PerformancePoint], metric: str,
 ) -> None:
-    kind = "BER residual" if metric == "ber" else "SER"
-    figure, axes = _new_plot(f"4-PAM Gray · {kind} con y sin código", metric)
+    kind = metric.upper()
+    figure, axes = _new_plot(f"2-PAM · {kind} con y sin código", metric)
     handles = []
     zero_results = []
     modes = ("Sin código", "Con código (10, 4)")
@@ -258,8 +258,8 @@ def _format_report(
     seed: int,
     sample: TextSample,
 ) -> str:
-    off = curves["PAM", 4, False]
-    on = curves["PAM", 4, True]
+    off = curves["PAM", 2, False]
+    on = curves["PAM", 2, True]
     off_6, on_6 = off[6], on[6]
     code_gain = [str(a.db) for a, b in zip(off, on)
                  if _comparison_value(b, "ber") < _comparison_value(a, "ber")]
@@ -276,8 +276,10 @@ def _format_report(
         "# F. Análisis de desempeño general del sistema",
         "## Metodología",
         f"Se codificó con Huffman el archivo `{input_file.name}`, que produjo {_integer(source_bits)} bits. "
-        f"Por cada configuración se transmitieron {len(frame_starts)} tramos de {_integer(frame_bits)} bits "
-        f"con realizaciones independientes de ruido derivadas de la semilla {seed}. "
+        f"Por cada configuración se transmitieron los {_integer(source_bits)} bits en "
+        f"{len(frame_starts)} tramos consecutivos de hasta {_integer(frame_bits)} bits "
+        f"(el último puede ser más corto), con realizaciones independientes de ruido derivadas "
+        f"de la semilla {seed}. "
         f"Los índices iniciales en el flujo Huffman, contados desde cero, fueron "
         f"{', '.join(_integer(index) for index in frame_starts)}.",
         "Se barrieron PAM y FSK ortogonal coherente, con $M=2,4,8,16$ y $E_b/N_0$ de 0 a 10 dB "
@@ -346,34 +348,35 @@ def _format_report(
             parts.append(_figure(_order_figure(scheme, True, metric), number, f"{label} de {scheme} con código (10, 4)."))
 
     parts.extend([
-        "## F.d y F.e. Comparación detallada para 4-PAM Gray",
-        "Las curvas teóricas de esta comparación usan las frecuencias de las etiquetas "
-        "transmitidas en cada rama. Cada símbolo 4-PAM transmitido induce cuatro "
-        "probabilidades de decisión obtenidas al integrar la gaussiana entre umbrales. "
-        "Para el caso con código, se enumeraron las $4^5=1\\,024$ secuencias posibles de cinco "
-        "decisiones por palabra transmitida. Se multiplicaron sus probabilidades condicionadas "
+        "## F.d y F.e. Comparación detallada para 2-PAM",
+        "Las curvas teóricas usan las probabilidades de decisión binaria de 2-PAM, obtenidas "
+        "integrando el ruido gaussiano en las dos regiones de decisión. Para el caso con código, "
+        "se enumeraron las $2^{10}=1\\,024$ secuencias recibidas posibles por palabra transmitida. "
+        "Se multiplicaron sus probabilidades condicionadas "
         "bajo ruido independiente, se aplicó el mismo decodificador por síndrome que en la "
         "simulación y se ponderó la cantidad de bits de información errados por la frecuencia "
         "de cada grupo de cuatro bits del flujo Huffman. Los valores de las columnas simuladas se "
         "acompañan del conteo de errores y del denominador.",
-        _figure(_comparison_figure("ser"), 9, "SER de 4-PAM Gray con y sin código de canal."),
+        _figure(_comparison_figure("ser"), 9, "SER de 2-PAM con y sin código de canal."),
         _comparison_table(off, on, "ser"),
-        _figure(_comparison_figure("ber"), 10, "BER residual de 4-PAM Gray con y sin código de canal."),
+        _figure(_comparison_figure("ber"), 10, "BER residual de 2-PAM con y sin código de canal."),
         _comparison_table(off, on, "ber"),
-        "A igual $E_b/N_0$, la tasa 0,4 reduce la energía nominal de símbolo de 2 a 0,8 "
-        "en 4-PAM, una diferencia de −3,98 dB. Se aproximan los niveles de la constelación "
-        "y se eleva la SER. El código agrega redundancia, por lo que se enviaron "
+        "A igual $E_b/N_0$, la tasa 0,4 reduce la energía nominal de símbolo de 1 a 0,4 "
+        "en 2-PAM, una diferencia de −3,98 dB. La menor energía por símbolo eleva la "
+        "probabilidad de error. "
+        "El código agrega redundancia, por lo que se enviaron "
         f"{_integer(on_6.symbols)} símbolos con código frente a {_integer(off_6.symbols)} sin código "
         f"para la misma cantidad de bits Huffman, un factor de {_number(on_6.symbols / off_6.symbols)}.",
         f"A 6 dB, la BER de canal simulada con código fue {_number(on_6.channel_bit_errors / on_6.channel_bits)} "
         f"y la BER después de decodificar fue {_number(on_6.info_bit_errors / on_6.info_bits)}. "
         f"En el caso sin código, la BER fue {_number(off_6.info_bit_errors / off_6.info_bits)}. "
         "La distancia mínima del código es 3 y sólo se garantiza la corrección de un bit por palabra. "
-        "Errores múltiples y correlación entre los dos bits que decide un mismo símbolo pueden "
-        "limitar el beneficio de la corrección. " + gain_sentence + " En la simulación, "
+        "Los errores múltiples dentro de una palabra pueden limitar el beneficio de la corrección. "
+        + gain_sentence + " En la simulación, "
         f"la BER residual con código fue menor que sin código en {measured_gain} de los {len(on)} puntos.",
         "## F.f. Muestra de texto a 6 dB",
-        f"Se transmitió la línea {sample.line_number} de `res/textito.txt` con 4-PAM Gray y el código "
+        f"Se transmitió la línea {sample.line_number} de `res/muchos_martin_fierro.txt` "
+        "con 2-PAM Gray y el código "
         f"Huffman del archivo completo. Cada corrida reinició el generador de ruido con semilla {seed}. "
         "Las dos salidas ilustran una realización puntual a 6 dB. Los caracteres "
         "de control de la salida se muestran con sus secuencias de escape.",
@@ -383,7 +386,7 @@ def _format_report(
         "## Datos y reproducción",
         "El archivo [barrido.csv](barrido.csv) contiene los 176 puntos del barrido con sus "
         "tasas simuladas, conteos y referencias teóricas. Las columnas terminadas en "
-        "`4pam_ponderada` corresponden a la comparación de 4-PAM Gray y quedan vacías para "
+        "`2pam_comparativa` corresponden a la comparación de 2-PAM y quedan vacías para "
         "las demás modulaciones y órdenes. Las probabilidades se expresan como proporciones.",
         "```bash\npython main.py --seccion-f --output-dir res/seccion_f\n```",
     ])

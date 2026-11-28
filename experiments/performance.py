@@ -11,7 +11,7 @@ from common.constellations import build_constellation
 from common.data_types import Constellation, EncodedSource, ModulatedData
 from common.file_utils import read_file
 from common.modulation_metrics import theoretical_error_rates
-from common.performance_theory import pam4_reference
+from common.performance_theory import pam2_reference
 from config import GROUP_4_CHANNEL_CODE, ModulationConfig, load_channel_config, load_config
 from experiments.performance_report import write_performance_report
 from receiver.channel_decoder import decode_channel_word
@@ -158,22 +158,17 @@ def _measure(
     return symbol_errors, channel_errors, info_errors
 
 
-def _source_weights(frames: list[_Transmission]) -> tuple[np.ndarray, np.ndarray]:
-    """Cuenta símbolos 4-PAM y palabras de información por longitud válida."""
-    symbol_counts = np.zeros((3, 4), dtype=np.int64)
+def _message_weights(frames: list[_Transmission]) -> np.ndarray:
+    """Cuenta mensajes por longitud válida para ponderar la BER residual."""
     message_counts = np.zeros((5, 16), dtype=np.int64)
     for frame in frames:
-        symbol_counts[2] += np.bincount(frame.sent_indices, minlength=4)
-        if frame.channel_size % 2:
-            symbol_counts[2, frame.sent_indices[-1]] -= 1
-            symbol_counts[1, frame.sent_indices[-1]] += 1
         if frame.source_words is not None:
             message_counts[_CODE.k] += np.bincount(frame.source_words, minlength=16)
             tail = frame.source_size % _CODE.k
             if tail:
                 message_counts[_CODE.k, frame.source_words[-1]] -= 1
                 message_counts[tail, frame.source_words[-1]] += 1
-    return symbol_counts, message_counts
+    return message_counts
 
 
 def _sweep_case(
@@ -187,9 +182,8 @@ def _sweep_case(
     total_symbols = sum(frame.sent_indices.size for frame in frames)
     total_channel_bits = sum(frame.channel_size for frame in frames)
     total_info_bits = sum(frame.source_size for frame in frames)
-    compare_pam4 = config.tipo == "PAM" and config.M == 4
-    if compare_pam4:
-        symbol_counts, message_counts = _source_weights(frames)
+    compare_pam2 = config.tipo == "PAM" and config.M == 2
+    message_counts = _message_weights(frames) if compare_pam2 and tables is not None else None
 
     points = []
     for db in range(11):
@@ -207,14 +201,13 @@ def _sweep_case(
 
         theory = theoretical_error_rates(config, db)
         comparison = None
-        if compare_pam4:
-            if tables is None:
-                comparison = pam4_reference(db, symbol_counts)
-            else:
-                comparison = pam4_reference(
-                    db, symbol_counts, message_codewords=tables.codewords,
-                    decoded_words=tables.decoded_words, message_counts=message_counts,
-                )
+        if compare_pam2:
+            comparison = pam2_reference(
+                db,
+                message_codewords=tables.codewords if tables is not None else None,
+                decoded_words=tables.decoded_words if tables is not None else None,
+                message_counts=message_counts,
+            )
         symbol_errors, channel_errors, info_errors = map(int, counts)
         points.append(PerformancePoint(
             config.tipo, config.M, db, tables is not None,
@@ -232,17 +225,24 @@ def _as_bit_array(encoded: EncodedSource) -> np.ndarray:
 
 
 def _text_sample(tables: _CodeTables, seed: int) -> TextSample:
-    text = read_file(load_config().input_file.with_name("textito.txt"))
-    line_number = 7
-    line = text.splitlines()[line_number - 1]
+    input_file = load_config().input_file
+    text = read_file(input_file)
+    lines = text.splitlines()
+    try:
+        line_index = lines.index("Aquí me pongo a cantar")
+    except ValueError as error:
+        raise ValueError(f"No se encontró el inicio del poema en {input_file}.") from error
+    line_number = line_index + 1
+    line = lines[line_index]
     codebook = build_huffman_code(analyze_source(text).probabilities).codebook
     bits = _as_bit_array(encode_source(line, codebook))
     recovered = []
     for active_tables in (None, tables):
         rate = _CODE.k / _CODE.n if active_tables is not None else 1.0
-        config = ModulationConfig(4, "PAM", code_rate=rate)
+        config = ModulationConfig(2, "PAM", code_rate=rate)
         constellation = build_constellation(config)
         labels = np.array([int(label, 2) for label in constellation.labels], dtype=np.uint16)
+        width = len(constellation.labels[0])
         frame = _prepare_frame(bits, constellation, labels, active_tables)
         noisy = channel_effects(
             frame.modulated, config, load_channel_config(6, config.Eb),
@@ -250,33 +250,35 @@ def _text_sample(tables: _CodeTables, seed: int) -> TextSample:
         )
         received = labels[_decide_indices(noisy, constellation, config.tipo)]
         if active_tables is not None:
-            received = _recover_words(received, 2, frame.channel_size, active_tables)
+            received = _recover_words(received, width, frame.channel_size, active_tables)
             received_bits = _unpack_words(received, _CODE.k)[:bits.size]
         else:
-            received_bits = _unpack_words(received, 2)[:bits.size]
+            received_bits = _unpack_words(received, width)[:bits.size]
         binary = (received_bits + ord("0")).tobytes().decode("ascii")
         recovered.append(decode_source(EncodedSource(bits=binary), codebook))
     return TextSample(line, recovered[0], recovered[1], line_number)
 
 
 def run_performance(
-    input_file: Path, output_dir: Path, *, frame_count: int = 8,
-    frame_bit_limit: int = 262_144, seed: int = 42,
+    input_file: Path, output_dir: Path, *, frame_bit_limit: int = 262_144,
+    seed: int = 42,
 ) -> None:
     """Genera los resultados de F a partir de un texto UTF-8."""
     text = read_file(input_file)
+
     if not text:
         raise ValueError("El apartado F requiere un archivo con texto.")
-    if frame_count < 1 or frame_bit_limit < 1:
+    if frame_bit_limit < 1:
         raise ValueError("El apartado F requiere tramas no vacías.")
 
     codebook = build_huffman_code(analyze_source(text).probabilities).codebook
     bits = _as_bit_array(encode_source(text, codebook))
     frame_bits = min(frame_bit_limit, bits.size)
-    starts = np.linspace(0, bits.size - frame_bits, frame_count, dtype=int).tolist()
+    starts = list(range(0, bits.size, frame_bits))
     frames = [bits[start:start + frame_bits] for start in starts]
     tables = _code_tables()
     points = []
+
     for scheme in ("PAM", "FSK"):
         for order in (2, 4, 8, 16):
             for active_tables in (None, tables):

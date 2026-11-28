@@ -1,4 +1,4 @@
-"""Verificaciones para la referencia de 4-PAM ponderada por la fuente."""
+"""Verificaciones para las referencias teóricas condicionadas a la fuente."""
 
 from math import erfc, sqrt
 from pathlib import Path
@@ -10,7 +10,7 @@ from common.channel_code import build_parity_check_matrix, build_syndrome_table
 from common.constellations import build_constellation
 from common.file_utils import read_file
 from common.modulation_metrics import theoretical_error_rates
-from common.performance_theory import pam4_reference
+from common.performance_theory import pam2_reference, pam4_reference
 from config import GROUP_4_CHANNEL_CODE, ModulationConfig, load_channel_config
 from receiver.channel_decoder import decode_channel_word
 from transmitter.channel_encoder import encode_channel, encode_channel_word
@@ -29,6 +29,52 @@ def test_equiprobable_reference_agrees_with_existing_pam(eb_n0_db: int) -> None:
     assert weighted.ser == pytest.approx(equiprobable.symbol_error_rate)
     assert weighted.channel_ber == pytest.approx(equiprobable.bit_error_rate)
     assert weighted.residual_ber == weighted.channel_ber
+
+
+@pytest.mark.parametrize("eb_n0_db", [0, 6, 10])
+def test_pam2_reference_matches_equiprobable_theory(eb_n0_db: int) -> None:
+    reference = pam2_reference(eb_n0_db)
+    equiprobable = theoretical_error_rates(ModulationConfig(2, "PAM"), eb_n0_db)
+
+    assert reference.ser == pytest.approx(equiprobable.symbol_error_rate)
+    assert reference.channel_ber == pytest.approx(equiprobable.bit_error_rate)
+    assert reference.residual_ber == reference.channel_ber
+
+
+def test_pam2_coded_reference_enumerates_decoded_word_errors() -> None:
+    code = GROUP_4_CHANNEL_CODE
+    parity_matrix = build_parity_check_matrix(code)
+    syndrome_table = build_syndrome_table(parity_matrix)
+    codewords = np.array([
+        int(encode_channel_word(f"{word:04b}", code), 2) for word in range(16)
+    ])
+    decoded = np.array([
+        int(decode_channel_word(f"{word:010b}", parity_matrix, syndrome_table).corrected_word[-4:], 2)
+        for word in range(1024)
+    ])
+    message_counts = np.zeros((5, 16), dtype=int)
+    message_counts[4, 0] = 1
+    reference = pam2_reference(
+        6, message_codewords=codewords, decoded_words=decoded, message_counts=message_counts,
+    )
+
+    config = ModulationConfig(2, "PAM", code_rate=code.k / code.n)
+    rates = theoretical_error_rates(config, 6)
+    labels = np.array([int(label, 2) for label in build_constellation(config).labels])
+    index_for_label = np.argsort(labels)
+    transitions = np.full((2, 2), rates.symbol_error_rate)
+    np.fill_diagonal(transitions, 1 - rates.symbol_error_rate)
+    shifts = np.arange(9, -1, -1)
+    sent = index_for_label[(codewords[0] >> shifts) & 1]
+    expected_errors = 0.0
+    for received_word in range(1024):
+        decided = index_for_label[(received_word >> shifts) & 1]
+        probability = np.prod(transitions[sent, decided])
+        expected_errors += probability * int(decoded[received_word]).bit_count()
+
+    assert reference.ser == pytest.approx(rates.symbol_error_rate)
+    assert reference.channel_ber == pytest.approx(rates.bit_error_rate)
+    assert reference.residual_ber == pytest.approx(expected_errors / 4)
 
 
 def test_uncoded_padding_is_excluded_from_bit_errors() -> None:

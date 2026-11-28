@@ -281,7 +281,7 @@ def cli() -> None:
         input_file = args.input or load_config().input_file
         output_dir = args.output_dir or input_file.with_name("seccion_f")
         try:
-            run_performance(input_file, output_dir)
+            run_performance(input_file, output_dir) # --> Acá se ejecuta el análisis de performance
         except (OSError, ValueError) as error:
             parser.exit(1, f"No se pudo generar la sección F: {error}\n")
         print(f"Informe de la sección F en {output_dir / 'informe.md'}")
